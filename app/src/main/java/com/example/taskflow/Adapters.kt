@@ -36,6 +36,9 @@ fun bindTask(v: View, t: Task, onClick: (Task) -> Unit) {
         setCardBackgroundColor(Color.parseColor(if (late) "#FDE8E9" else "#FFFFFF"))
         strokeColor = Color.parseColor(if (late) "#D9363E" else "#E6E8F0")
     }
+    v.findViewById<TextView>(R.id.tvCategory).apply {
+        if (t.category.isEmpty()) visibility = View.GONE else categoryChip(this, t.category, t.categoryColor)
+    }
     v.setOnClickListener { onClick(t) }
 }
 
@@ -50,4 +53,12 @@ fun chip(tv: TextView, text: String, priority: String) {
     tv.text = text
     tv.setTextColor(Color.parseColor(fg))
     tv.background = GradientDrawable().apply { cornerRadius = 100f; setColor(Color.parseColor(bg)) }
+}
+
+/** Pastille de catégorie : fond de la couleur de la catégorie, texte blanc. */
+fun categoryChip(tv: TextView, name: String, color: String) {
+    tv.visibility = View.VISIBLE
+    tv.text = name
+    tv.setTextColor(Color.WHITE)
+    tv.background = GradientDrawable().apply { cornerRadius = 100f; setColor(Color.parseColor(color)) }
 }

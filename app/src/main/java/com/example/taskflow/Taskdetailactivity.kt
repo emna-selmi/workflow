@@ -15,15 +15,12 @@ class TaskDetailActivity : BaseActivity() {
         val b = ActivityTaskDetailBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        val t = db.task(intent.getIntExtra("id", 0)) ?: run {
-            Toast.makeText(this, "Tâche introuvable", Toast.LENGTH_SHORT).show()
-            finish()
-            return
-        }
+        val t = db.task(intent.getIntExtra("id", 0))
         b.tvTitle.text = t.title
-        b.tvDesc.text = t.description
+        b.tvDesc.text = t.description.ifBlank { "Aucune description" }
         b.tvInfo.text = "Assignée à ${t.assignee}\nÉchéance : ${t.dueDate}"
         chip(b.tvPriority, PRIORITY[t.priority]!!, t.priority)
+        if (t.category.isNotEmpty()) categoryChip(b.tvCategory, t.category, t.categoryColor)
 
         val buttons = mapOf("todo" to R.id.btnTodo, "doing" to R.id.btnDoing, "review" to R.id.btnReview, "done" to R.id.btnDone)
         b.toggle.check(buttons[t.status]!!)
@@ -42,6 +39,13 @@ class TaskDetailActivity : BaseActivity() {
                 b.btnReactivate.setOnClickListener { reactivateDialog(t) }
             }
         }
+
+        // Modifier / supprimer : impossible sur une tâche bloquée, sauf pour l'admin
+        val canEdit = !t.isOverdue() || isAdmin
+        b.btnEdit.visibility = if (canEdit) View.VISIBLE else View.GONE
+        b.btnDelete.visibility = if (canEdit) View.VISIBLE else View.GONE
+        b.btnEdit.setOnClickListener { TaskForm.show(this, t) { recreate() } }
+        b.btnDelete.setOnClickListener { confirmDelete(t) }
 
         // Commentaires
         fun loadComments() {
@@ -73,12 +77,21 @@ class TaskDetailActivity : BaseActivity() {
             val status = buttons.entries.first { it.value == b.toggle.checkedButtonId }.key
             val progress = if (status == "done") 100 else b.slider.value.toInt()
             db.updateTask(t.id, status, progress)
-            if (status == "done" && t.status != "done") {
-                if (isAdmin) db.addNotif(t.assignedTo, "« ${t.title} » a été marquée terminée par l’admin")
-                else db.notifyAdmins("${t.assignee} a terminé « ${t.title} »")
-            }
+            if (status == "done") db.notifyAdmins("${t.assignee} a terminé « ${t.title} »")
             finish()
         }
+    }
+
+    /** Demande confirmation, puis supprime la tâche et ses commentaires. */
+    private fun confirmDelete(t: Task) {
+        MaterialAlertDialogBuilder(this).setTitle("Supprimer la tâche ?")
+            .setMessage("« ${t.title} » et ses commentaires seront supprimés.")
+            .setPositiveButton("Supprimer") { _, _ ->
+                db.deleteTask(t.id)
+                Toast.makeText(this, "Tâche supprimée", Toast.LENGTH_SHORT).show()
+                finish()
+            }
+            .setNegativeButton("Annuler", null).show()
     }
 
     /** L'admin choisit une nouvelle échéance pour réactiver la tâche. */
